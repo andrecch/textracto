@@ -355,6 +355,15 @@ User clicks "Extract"
                                           └───────────────────┘
 ```
 
+**Concurrent extractions:** `runExtraction` operates per area (never on the active
+selection), so several areas can extract in parallel. A client-side FIFO semaphore
+in `useOCR.ts` caps concurrent NVIDIA calls at `MAX_CONCURRENT_OCR = 3`; extra
+requests wait in the queue (area stays `zone-defined`) and start automatically as
+slots free up. Each run owns an `AbortController` registered in `ocrStore` by area
+id, so cancelling one area never affects the others, and actions that invalidate
+in-flight results (zone redraw, area removal, page rotation, new document) abort
+the affected runs via `cancelExtraction()` chokepoints in `areaStore`.
+
 ---
 
 ## 5. API Design

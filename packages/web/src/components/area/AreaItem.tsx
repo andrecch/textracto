@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Trash2, Pencil, Check, X, Circle } from "lucide-react";
+import { Trash2, Pencil, Check, X, Circle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -87,7 +87,11 @@ export function AreaItem({
       tabIndex={0}
       onKeyDown={handleRowKeyDown}
     >
-      <Circle className={cn("h-3 w-3 fill-current", statusColors[area.status])} />
+      {area.status === "processing" ? (
+        <Loader2 className="h-3 w-3 animate-spin text-yellow-500 shrink-0" />
+      ) : (
+        <Circle className={cn("h-3 w-3 fill-current", statusColors[area.status])} />
+      )}
 
       {isEditing ? (
         <div className="flex-1 flex items-center gap-1">

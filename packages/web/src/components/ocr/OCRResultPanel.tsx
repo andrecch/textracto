@@ -13,13 +13,14 @@ import { RecognitionSection } from "./RecognitionSection";
 
 export function OCRResultPanel() {
   const { getActiveArea, activeAreaId, updateAreaExtractedText } = useAreaStore();
-  const { isProcessing, cancelExtraction } = useOCRStore();
+  const cancelExtraction = useOCRStore((s) => s.cancelExtraction);
   const { extractActive } = useOCR();
   const [copied, setCopied] = useState(false);
   const [showProcessed, setShowProcessed] = useState(false);
   const [imageCollapsed, setImageCollapsed] = useState(false);
 
   const activeArea = getActiveArea();
+  const isProcessing = activeArea?.status === "processing";
   const croppedImageRaw = useAreaImage(activeAreaId, "raw");
   const croppedImageProcessed = useAreaImage(activeAreaId, "processed");
   const autoExtractEnabled = useSettingsStore(
@@ -30,7 +31,6 @@ export function OCRResultPanel() {
     if (!autoExtractEnabled) return;
     if (!activeAreaId || !activeArea?.zone) return;
     if (activeArea.status !== "zone-defined") return;
-    if (isProcessing) return;
     if (!croppedImageRaw && !croppedImageProcessed) return;
     const { autoExtractPendingId, consumeAutoExtract } =
       useAreaStore.getState();
@@ -41,7 +41,6 @@ export function OCRResultPanel() {
     autoExtractEnabled,
     activeArea,
     activeAreaId,
-    isProcessing,
     croppedImageRaw,
     croppedImageProcessed,
     extractActive,
@@ -125,7 +124,13 @@ export function OCRResultPanel() {
         extractedText={activeArea?.extractedText ?? null}
         copied={copied}
         canExtract={!!activeAreaId && !!activeArea?.zone}
-        onToggleExtract={isProcessing ? cancelExtraction : extractActive}
+        onToggleExtract={() => {
+          if (isProcessing) {
+            cancelExtraction(activeAreaId ?? undefined);
+          } else {
+            void extractActive();
+          }
+        }}
         onCopy={handleCopy}
         onExportTxt={handleExportTxt}
         onRemoveBlankLines={handleRemoveBlankLines}

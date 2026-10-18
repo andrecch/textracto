@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { Area, AreaZone } from "@/types/area";
 import { createDefaultArea } from "@/types/area";
 import { updateExtraction } from "@/services/api";
+import { useOCRStore } from "@/stores/ocrStore";
 import {
   setAreaImage,
   clearAreaImages,
@@ -56,7 +57,8 @@ export const useAreaStore = create<AreaState>((set, get) => ({
       };
     }),
 
-  removeArea: (id) =>
+  removeArea: (id) => {
+    useOCRStore.getState().cancelExtraction(id);
     set((state) => {
       const newAreas = state.areas.filter((a) => a.id !== id);
       let newActiveId = state.activeAreaId;
@@ -70,7 +72,8 @@ export const useAreaStore = create<AreaState>((set, get) => ({
         autoExtractPendingId:
           state.autoExtractPendingId === id ? null : state.autoExtractPendingId,
       };
-    }),
+    });
+  },
 
   renameArea: (id, name) => {
     const area = get().areas.find((a) => a.id === id);
@@ -85,6 +88,7 @@ export const useAreaStore = create<AreaState>((set, get) => ({
   },
 
   updateAreaZone: (id, pageIndex, zone) => {
+    useOCRStore.getState().cancelExtraction(id);
     clearAreaImages(id);
     set((state) => ({
       autoExtractPendingId: id,
@@ -126,7 +130,8 @@ export const useAreaStore = create<AreaState>((set, get) => ({
     }));
   },
 
-  rotateZonesCW: (pageIndex, pageHeight) =>
+  rotateZonesCW: (pageIndex, pageHeight) => {
+    useOCRStore.getState().cancelExtraction();
     set((state) => ({
       areas: state.areas.map((a) =>
         a.zone && a.pageIndex === pageIndex
@@ -142,7 +147,8 @@ export const useAreaStore = create<AreaState>((set, get) => ({
             }
           : a
       ),
-    })),
+    }));
+  },
 
   setAreaCroppedImageRaw: (id, image) => {
     setAreaImage(id, "raw", image);
@@ -187,6 +193,7 @@ export const useAreaStore = create<AreaState>((set, get) => ({
     })),
 
   clearAreas: () => {
+    useOCRStore.getState().cancelExtraction();
     clearAllImages();
     set({
       areas: [],
@@ -197,6 +204,7 @@ export const useAreaStore = create<AreaState>((set, get) => ({
   },
 
   initializeForNewDocument: (documentName) => {
+    useOCRStore.getState().cancelExtraction();
     clearAllImages();
     const firstArea = createDefaultArea("Área 1", documentName);
     set({

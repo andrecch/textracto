@@ -13,6 +13,30 @@ import type { DocumentFile } from "@/types/document";
 const OCR_TIMEOUT_MS = 60000;
 const DEBUG_OCR = true;
 
+const MAX_CONCURRENT_OCR = 3;
+let activeSlots = 0;
+const waiters: Array<() => void> = [];
+
+async function acquireSlot(): Promise<() => void> {
+  if (activeSlots < MAX_CONCURRENT_OCR) {
+    activeSlots++;
+    return releaseSlot;
+  }
+  await new Promise<void>((resolve) => waiters.push(resolve));
+  return releaseSlot;
+}
+
+function releaseSlot(): void {
+  const next = waiters.shift();
+  if (next) next();
+  else activeSlots--;
+}
+
+export function _resetOcrQueueForTests(): void {
+  activeSlots = 0;
+  waiters.length = 0;
+}
+
 function dataUrlToJpegDataUrl(dataUrl: string, quality: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -36,11 +60,11 @@ function dataUrlToJpegDataUrl(dataUrl: string, quality: number): Promise<string>
 export interface ExtractionDeps {
   getSettings: () => AppSettings;
   getDocument: () => DocumentFile | null;
-  getActiveArea: () => Area | null;
+  getAreaById: (id: string) => Area | null;
   updateAreaStatus: (id: string, status: Area["status"], error?: string) => void;
   updateAreaExtractedText: (id: string, text: string) => void;
-  setProcessing: (b: boolean) => void;
-  setAbortController: (c: AbortController | null) => void;
+  startProcessing: (id: string, controller: AbortController) => void;
+  endProcessing: (id: string) => void;
   ocrExtract: (
     imageBase64: string,
     model?: string,
@@ -92,15 +116,18 @@ function resolveExtractionErrorMessage(
   return err instanceof Error ? err.message : "Unknown error";
 }
 
-export async function runExtraction(deps: ExtractionDeps): Promise<ExtractionOutcome> {
+export async function runExtraction(
+  deps: ExtractionDeps,
+  areaId: string
+): Promise<ExtractionOutcome> {
   const {
     getSettings,
     getDocument,
-    getActiveArea,
+    getAreaById,
     updateAreaStatus,
     updateAreaExtractedText,
-    setProcessing,
-    setAbortController,
+    startProcessing,
+    endProcessing,
     ocrExtract: doOcrExtract,
     saveExtraction: doSaveExtraction,
     setAreaHistoryId,
@@ -121,8 +148,12 @@ export async function runExtraction(deps: ExtractionDeps): Promise<ExtractionOut
     return { status: null, reason: "skipped" };
   }
 
-  const area = getActiveArea();
+  const area = getAreaById(areaId);
   if (!area || !area.zone) {
+    return { status: null, reason: "skipped" };
+  }
+
+  if (area.status === "processing") {
     return { status: null, reason: "skipped" };
   }
 
@@ -132,24 +163,35 @@ export async function runExtraction(deps: ExtractionDeps): Promise<ExtractionOut
   }
 
   const abortController = new AbortController();
-  setAbortController(abortController);
+  startProcessing(area.id, abortController);
   const signal = abortController.signal;
 
-  const timeoutId = setTimeout(() => {
-    abortController.abort(
-      new DOMException("OCR request timed out", "TimeoutError")
-    );
-  }, timeoutMs);
-
-  updateAreaStatus(area.id, "processing");
-  setProcessing(true);
-
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  let release: (() => void) | null = null;
   let wasCancelled = false;
   let wasTimeout = false;
   let finalStatus: Area["status"] | null = null;
   let finalReason: ExtractionOutcome["reason"] = "success";
 
   try {
+    release = await acquireSlot();
+
+    if (signal.aborted) {
+      wasCancelled = true;
+      if (signal.reason instanceof DOMException && signal.reason.name === "TimeoutError") {
+        wasTimeout = true;
+      }
+      return { status: finalStatus, reason: wasTimeout ? "timeout" : "cancelled" };
+    }
+
+    timeoutId = setTimeout(() => {
+      abortController.abort(
+        new DOMException("OCR request timed out", "TimeoutError")
+      );
+    }, timeoutMs);
+
+    updateAreaStatus(area.id, "processing");
+
     const processedDataUrl = getImage(area.id, "processed") ?? getImage(area.id, "raw");
     if (!processedDataUrl) {
       updateAreaStatus(area.id, "error", "No crop image available");
@@ -161,14 +203,6 @@ export async function runExtraction(deps: ExtractionDeps): Promise<ExtractionOut
     if (debug) {
       const sizeKB = (new Blob([processedDataUrl]).size / 1024).toFixed(1);
       console.log(`[OCR] Source image size: ${sizeKB} KB`);
-    }
-
-    if (signal.aborted) {
-      wasCancelled = true;
-      if (signal.reason instanceof DOMException && signal.reason.name === "TimeoutError") {
-        wasTimeout = true;
-      }
-      return { status: finalStatus, reason: wasTimeout ? "timeout" : "cancelled" };
     }
 
     const ocrPayload = await convertImage(processedDataUrl, 0.85);
@@ -233,7 +267,7 @@ export async function runExtraction(deps: ExtractionDeps): Promise<ExtractionOut
     finalReason = "error";
     return { status: finalStatus, reason: finalReason };
   } finally {
-    clearTimeout(timeoutId);
+    if (timeoutId !== null) clearTimeout(timeoutId);
     if (wasTimeout) {
       updateAreaStatus(area.id, "error", getTimeoutMessage());
       finalStatus = "error";
@@ -243,33 +277,36 @@ export async function runExtraction(deps: ExtractionDeps): Promise<ExtractionOut
       finalStatus = "zone-defined";
       finalReason = "cancelled";
     }
-    setProcessing(false);
-    setAbortController(null);
+    endProcessing(area.id);
+    if (release) release();
   }
 }
 
 export function useOCR() {
-  const { isProcessing, setProcessing, setAbortController } = useOCRStore();
+  const extractArea = useCallback(async (areaId: string): Promise<ExtractionOutcome> => {
+    if (useOCRStore.getState().processingIds.includes(areaId)) {
+      return { status: null, reason: "skipped" };
+    }
 
-  const extractActive = useCallback(async () => {
     const {
       updateAreaStatus,
       updateAreaExtractedText,
       setAreaHistoryId,
-      getActiveArea,
     } = useAreaStore.getState();
 
-    if (DEBUG_OCR) console.log(`[OCR] Starting extraction...`);
+    if (DEBUG_OCR) console.log(`[OCR] Starting extraction for ${areaId}...`);
 
     return runExtraction({
       getSettings: () => useSettingsStore.getState().settings,
       getDocument: () => useDocumentStore.getState().document,
-      getActiveArea,
+      getAreaById: (id) =>
+        useAreaStore.getState().areas.find((a) => a.id === id) ?? null,
       updateAreaStatus,
       updateAreaExtractedText,
       setAreaHistoryId,
-      setProcessing,
-      setAbortController,
+      startProcessing: (id, controller) =>
+        useOCRStore.getState().startProcessing(id, controller),
+      endProcessing: (id) => useOCRStore.getState().endProcessing(id),
       ocrExtract,
       saveExtraction,
       dataUrlToJpegDataUrl,
@@ -280,8 +317,16 @@ export function useOCR() {
       getOfflineMessage: () => i18n.t("ocr.noInternet"),
       timeoutMs: OCR_TIMEOUT_MS,
       debug: DEBUG_OCR,
-    });
-  }, [setProcessing, setAbortController]);
+    }, areaId);
+  }, []);
 
-  return { extractActive, isProcessing };
+  const extractActive = useCallback((): Promise<ExtractionOutcome> => {
+    const id = useAreaStore.getState().activeAreaId;
+    if (!id) {
+      return Promise.resolve({ status: null, reason: "skipped" });
+    }
+    return extractArea(id);
+  }, [extractArea]);
+
+  return { extractActive, extractArea };
 }

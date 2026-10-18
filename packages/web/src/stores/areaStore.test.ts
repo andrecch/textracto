@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { useAreaStore } from "./areaStore";
+import { useOCRStore } from "./ocrStore";
 import { clearAllImages, setAreaImage, getAreaImage } from "./imageStore";
 import type { Area } from "@/types/area";
 
@@ -38,6 +39,7 @@ describe("areaStore", () => {
       areaCounter: 0,
       autoExtractPendingId: null,
     });
+    useOCRStore.setState({ processingIds: [], abortControllers: new Map() });
   });
 
   describe("updateAreaExtractedText", () => {
@@ -133,6 +135,40 @@ describe("areaStore", () => {
       useAreaStore.getState().updateAreaZone("area-1", 0, newZone);
       useAreaStore.getState().removeArea("area-1");
       expect(useAreaStore.getState().autoExtractPendingId).toBeNull();
+    });
+  });
+
+  describe("cancels in-flight OCR on invalidating actions", () => {
+    it("removeArea aborts only that area's controller", () => {
+      seedArea(makeArea());
+      const a = new AbortController();
+      const b = new AbortController();
+      useOCRStore.getState().startProcessing("area-1", a);
+      useOCRStore.getState().startProcessing("area-2", b);
+      useAreaStore.getState().removeArea("area-1");
+      expect(a.signal.aborted).toBe(true);
+      expect(b.signal.aborted).toBe(false);
+    });
+
+    it("updateAreaZone aborts that area's in-flight controller", () => {
+      seedArea(makeArea());
+      const ctrl = new AbortController();
+      useOCRStore.getState().startProcessing("area-1", ctrl);
+      useAreaStore
+        .getState()
+        .updateAreaZone("area-1", 0, { x: 5, y: 5, width: 50, height: 50 });
+      expect(ctrl.signal.aborted).toBe(true);
+    });
+
+    it("clearAreas aborts all controllers", () => {
+      seedArea(makeArea());
+      const a = new AbortController();
+      const b = new AbortController();
+      useOCRStore.getState().startProcessing("area-1", a);
+      useOCRStore.getState().startProcessing("area-2", b);
+      useAreaStore.getState().clearAreas();
+      expect(a.signal.aborted).toBe(true);
+      expect(b.signal.aborted).toBe(true);
     });
   });
 });
