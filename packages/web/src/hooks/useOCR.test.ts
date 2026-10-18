@@ -368,6 +368,63 @@ describe("runExtraction", () => {
     ]);
   });
 
+  it("queue: queued area shows processing status immediately", async () => {
+    seedAreas(
+      makeArea({ id: "a1" }),
+      makeArea({ id: "a2" }),
+      makeArea({ id: "a3" }),
+      makeArea({ id: "a4" })
+    );
+    const { deps, mocks } = buildDeps();
+    const resolvers: Array<(v: { text: string; provider: string }) => void> = [];
+    mocks.ocrExtract.mockImplementation(() => new Promise((resolve) => {
+      resolvers.push(resolve);
+    }));
+
+    const runs = ["a1", "a2", "a3", "a4"].map((id) => runExtraction(deps, id));
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(mocks.ocrExtract).toHaveBeenCalledTimes(3);
+    expect(mocks.updateAreaStatus).toHaveBeenCalledWith("a4", "processing");
+
+    resolvers[0]!({ text: "t", provider: "test" });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mocks.ocrExtract).toHaveBeenCalledTimes(4);
+
+    resolvers[1]!({ text: "t", provider: "test" });
+    resolvers[2]!({ text: "t", provider: "test" });
+    resolvers[3]!({ text: "t", provider: "test" });
+    await Promise.all(runs);
+  });
+
+  it("cancel: queued area returns to zone-defined", async () => {
+    seedAreas(
+      makeArea({ id: "a1" }),
+      makeArea({ id: "a2" }),
+      makeArea({ id: "a3" }),
+      makeArea({ id: "a4" })
+    );
+    const { deps, mocks } = buildDeps();
+    const resolvers: Array<(v: { text: string; provider: string }) => void> = [];
+    mocks.ocrExtract.mockImplementation(() => new Promise((resolve) => {
+      resolvers.push(resolve);
+    }));
+
+    const runs = ["a1", "a2", "a3", "a4"].map((id) => runExtraction(deps, id));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mocks.ocrExtract).toHaveBeenCalledTimes(3);
+
+    useOCRStore.getState().cancelExtraction("a4");
+    resolvers[0]!({ text: "t", provider: "test" });
+    const out4 = await runs[3]!;
+    expect(out4.reason).toBe("cancelled");
+    expect(mocks.updateAreaStatus).toHaveBeenLastCalledWith("a4", "zone-defined");
+
+    resolvers[1]!({ text: "t", provider: "test" });
+    resolvers[2]!({ text: "t", provider: "test" });
+    await Promise.all([runs[1]!, runs[2]!]);
+  });
+
   it("cancel: cancelling one area does not abort the other", async () => {
     seedAreas(makeArea({ id: "area-a" }), makeArea({ id: "area-b" }));
     const { deps, mocks } = buildDeps();

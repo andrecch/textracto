@@ -93,3 +93,10 @@ Tests nuevos: parallel (2 áreas completan concurrentes), queue (4 áreas → so
 - `npx tsc -b && npm run test` en `packages/web` (~34+ tests PASS). API sin cambios.
 - Smoke Playwright: 4 áreas, extracciones concurrentes + cola + cancelación aislada.
 - Commit con OK del usuario: `feat(web): parallel OCR extractions with concurrency limit of 3`
+
+---
+
+**Addendum (post-ejecución):** las áreas en cola ahora se muestran `processing`
+desde el momento del despacho (no al obtener slot), para feedback inmediato del
+usuario. `updateAreaStatus("processing")` se movió antes de `acquireSlot()`; el
+timeout real sigue arrancando al obtener slot.

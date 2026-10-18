@@ -166,6 +166,8 @@ export async function runExtraction(
   startProcessing(area.id, abortController);
   const signal = abortController.signal;
 
+  updateAreaStatus(area.id, "processing");
+
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
   let release: (() => void) | null = null;
   let wasCancelled = false;
@@ -189,8 +191,6 @@ export async function runExtraction(
         new DOMException("OCR request timed out", "TimeoutError")
       );
     }, timeoutMs);
-
-    updateAreaStatus(area.id, "processing");
 
     const processedDataUrl = getImage(area.id, "processed") ?? getImage(area.id, "raw");
     if (!processedDataUrl) {
