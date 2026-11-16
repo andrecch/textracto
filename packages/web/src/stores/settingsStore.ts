@@ -10,6 +10,31 @@ interface SettingsState {
   resetSettings: () => void;
 }
 
+let pendingModelFallback: string | null = null;
+
+export function consumeModelFallbackNotice(): string | null {
+  const value = pendingModelFallback;
+  pendingModelFallback = null;
+  return value;
+}
+
+export function migrateSettings(persistedState: unknown): SettingsState {
+  const state = persistedState as Partial<SettingsState> | undefined;
+  const { ocrEnabled: _legacyOcrEnabled, ...settings } = (state?.settings ??
+    {}) as Partial<AppSettings> & { ocrEnabled?: boolean };
+
+  const savedModel = settings.ocrModel ?? "";
+  if (!isValidOcrModel(savedModel)) {
+    if (savedModel) pendingModelFallback = savedModel;
+    settings.ocrModel = DEFAULT_OCR_MODEL;
+  }
+
+  return {
+    ...(state ?? {}),
+    settings: { ...DEFAULT_SETTINGS, ...settings },
+  } as SettingsState;
+}
+
 export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
@@ -24,19 +49,8 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "textractor-settings",
-      version: 2,
-      migrate: (persistedState) => {
-        const state = persistedState as Partial<SettingsState> | undefined;
-        const { ocrEnabled: _legacyOcrEnabled, ...settings } = (state?.settings ??
-          {}) as Partial<AppSettings> & { ocrEnabled?: boolean };
-        if (!isValidOcrModel(settings.ocrModel ?? "")) {
-          settings.ocrModel = DEFAULT_OCR_MODEL;
-        }
-        return {
-          ...(state ?? {}),
-          settings: { ...DEFAULT_SETTINGS, ...settings },
-        } as SettingsState;
-      },
+      version: 3,
+      migrate: (persistedState) => migrateSettings(persistedState),
     }
   )
 );

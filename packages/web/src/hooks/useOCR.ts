@@ -6,11 +6,13 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { getAreaImage } from "@/stores/imageStore";
 import { ocrExtract, saveExtraction, OcrServerError, OcrModelRetiredError, OcrOfflineError } from "@/services/api";
 import i18n from "@/i18n";
+import { toast } from "sonner";
+import { DEFAULT_OCR_MODEL, OCR_MODELS } from "@/config/ocrModels";
 import type { Area } from "@/types/area";
 import type { AppSettings } from "@/types/settings";
 import type { DocumentFile } from "@/types/document";
-
 const OCR_TIMEOUT_MS = 60000;
+
 const DEBUG_OCR = true;
 
 const MAX_CONCURRENT_OCR = 3;
@@ -80,6 +82,7 @@ export interface ExtractionDeps {
     model: string;
   }) => Promise<{ id: string }>;
   setAreaHistoryId: (areaId: string, historyId: string) => void;
+  onModelRetired: (model: string) => void;
   dataUrlToJpegDataUrl: (dataUrl: string, quality: number) => Promise<string>;
   getAreaImage: (id: string, kind: "raw" | "processed") => string | null;
   getTimeoutMessage: () => string;
@@ -131,6 +134,7 @@ export async function runExtraction(
     ocrExtract: doOcrExtract,
     saveExtraction: doSaveExtraction,
     setAreaHistoryId,
+    onModelRetired,
     dataUrlToJpegDataUrl: convertImage,
     getAreaImage: getImage,
     getTimeoutMessage,
@@ -244,6 +248,9 @@ export async function runExtraction(
       const errMsg = err instanceof Error ? err.message : String(err);
       console.log(`[OCR] ERROR - ${errName}: ${errMsg}`);
     }
+    if (err instanceof OcrModelRetiredError) {
+      onModelRetired(settings.ocrModel);
+    }
     if (err instanceof DOMException && err.name === "TimeoutError") {
       wasCancelled = true;
       wasTimeout = true;
@@ -294,6 +301,12 @@ export function useOCR() {
       setAreaHistoryId,
     } = useAreaStore.getState();
 
+    const onModelRetired = (model: string) => {
+      useSettingsStore.getState().updateSettings({ ocrModel: DEFAULT_OCR_MODEL });
+      const label = OCR_MODELS.find((m) => m.id === model)?.name ?? model;
+      toast.warning(i18n.t("settings.modelRetiredNotice", { model: label }));
+    };
+
     if (DEBUG_OCR) console.log(`[OCR] Starting extraction for ${areaId}...`);
 
     return runExtraction({
@@ -304,6 +317,7 @@ export function useOCR() {
       updateAreaStatus,
       updateAreaExtractedText,
       setAreaHistoryId,
+      onModelRetired,
       startProcessing: (id, controller) =>
         useOCRStore.getState().startProcessing(id, controller),
       endProcessing: (id) => useOCRStore.getState().endProcessing(id),

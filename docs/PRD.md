@@ -34,7 +34,7 @@ Los usuarios necesitan extraer texto de zonas específicas de documentos PDF e i
 
 1. **Experiencia de usuario fluida**: Interfaz intuitiva y responsiva
 2. **Precisión en extracción**: OCR de alta calidad mediante IA
-3. **Organización por secciones**: Sistema de secciones para múltiples zonas
+3. **Organización por áreas**: Sistema de áreas para múltiples zonas
 4. **Arquitectura escalable**: Preparada para futuros proveedores OCR
 
 ### 2.2 Success Metrics
@@ -59,29 +59,29 @@ Los usuarios necesitan extraer texto de zonas específicas de documentos PDF e i
 | FR-005 | Zoom in/out y ajuste a pantalla | P0 |
 | FR-006 | Desplazamiento horizontal y vertical | P0 |
 
-### 3.2 Sistema de Secciones
+### 3.2 Sistema de Áreas
 
 | ID | Requisito | Prioridad |
 |----|-----------|-----------|
-| FR-010 | Al abrir documento, crear automáticamente "Sección 1" | P0 |
-| FR-011 | Sección inicial seleccionada por defecto | P0 |
-| FR-012 | Renombrar secciones en cualquier momento | P0 |
-| FR-013 | Crear nuevas secciones con botón "Agregar sección" | P0 |
-| FR-014 | Nombres secuenciales: Sección 1, Sección 2, etc. | P0 |
-| FR-015 | Solo una sección activa a la vez | P0 |
-| FR-016 | Eliminar secciones existentes | P0 |
-| FR-017 | Cada sección almacena: nombre, ID, zona, coordenadas, imagen recortada, resultado OCR, estado | P0 |
-| FR-018 | Secciones independientes entre sí | P0 |
-| FR-019 | Cambiar de sección conserva todas las zonas | P0 |
-| FR-020 | Al seleccionar sección, mostrar y permitir editar solo su zona | P0 |
+| FR-010 | Al abrir documento, crear automáticamente "Área 1" | P0 |
+| FR-011 | Área inicial seleccionada por defecto | P0 |
+| FR-012 | Renombrar áreas en cualquier momento | P0 |
+| FR-013 | Crear nuevas áreas con botón "Agregar área" | P0 |
+| FR-014 | Nombres secuenciales: Área 1, Área 2, etc. | P0 |
+| FR-015 | Solo una área activa a la vez | P0 |
+| FR-016 | Eliminar áreas existentes | P0 |
+| FR-017 | Cada área almacena: nombre, ID, zona, coordenadas, imagen recortada, resultado OCR, estado | P0 |
+| FR-018 | Áreas independientes entre sí | P0 |
+| FR-019 | Cambiar de área conserva todas las zonas | P0 |
+| FR-020 | Al seleccionar área, mostrar y permitir editar solo su zona | P0 |
 
 ### 3.3 Selección de Zonas
 
 | ID | Requisito | Prioridad |
 |----|-----------|-----------|
 | FR-030 | Dibujar rectángulo de selección sobre el documento | P0 |
-| FR-031 | La zona se asocia a la sección activa | P0 |
-| FR-032 | Visualizar zona de la sección activa sobre el documento | P0 |
+| FR-031 | La zona se asocia al área activa | P0 |
+| FR-032 | Visualizar zona del área activa sobre el documento | P0 |
 | FR-033 | Redimensionar zona arrastrando bordes/esquinas | P1 |
 | FR-034 | Mover zona arrastrando el interior | P1 |
 
@@ -89,12 +89,14 @@ Los usuarios necesitan extraer texto de zonas específicas de documentos PDF e i
 
 | ID | Requisito | Prioridad |
 |----|-----------|-----------|
-| FR-040 | Ejecutar OCR sobre la zona de la sección activa | P0 |
+| FR-040 | Ejecutar OCR sobre la zona del área activa | P0 |
 | FR-041 | Mostrar texto reconocido en panel de resultados | P0 |
 | FR-042 | Copiar texto al portapapeles | P0 |
 | FR-043 | Exportar resultado como archivo .txt | P0 |
 | FR-044 | Preprocesamiento de imagen (escala de grises, contraste, brillo, binarización) | P0 |
 | FR-045 | Indicador visual de estado: pendiente, procesando, éxito, error | P0 |
+| FR-046 | Ejecutar OCR en varias áreas a la vez, con máximo 3 solicitudes simultáneas; las demás esperan en cola y se muestran como procesando | P1 |
+| FR-047 | Elegir el modelo OCR; el modelo por defecto es Nemotron OCR v2 y los modelos retirados se quitan de la lista con aviso | P0 |
 
 ### 3.5 Configuración
 
@@ -182,12 +184,12 @@ Los usuarios necesitan extraer texto de zonas específicas de documentos PDF e i
 - dotenv
 
 **OCR:**
-- Kimi 2.6 Vision via NVIDIA Build API
+- Nemotron OCR v2 por defecto (CV API de NVIDIA Build); Llama 3.2 90B Vision y Nemotron Parse como alternativas
 
 ### 5.2 Architecture Decisions
 
 1. **Monorepo con npm workspaces**: Frontend y backend en un solo repositorio
-2. **Secciones como abstracción central**: Cada extracción vive dentro de una sección
+2. **Áreas como abstracción central**: Cada extracción vive dentro de un área
 3. **OCR desacoplado**: Interfaz `OCRProvider` para futuros proveedores
 4. **Backend como proxy**: Todas las llamadas a APIs externas pasan por el backend
 5. **SQLite para historial**: Base de datos embebida, sin infraestructura adicional
@@ -214,14 +216,14 @@ Las siguientes funcionalidades NO están incluidas en el MVP pero la arquitectur
 
 | Feature | Descripción | Prioridad |
 |---------|-------------|-----------|
-| Duplicar secciones | Copiar zona y configuración a nueva sección | P2 |
-| Reordenar secciones | Drag & drop para cambiar orden | P2 |
-| Agrupar secciones | Categorías/folders para organizar | P3 |
-| Reglas de procesamiento | Asociar prompts personalizados por sección | P2 |
-| Exportación masiva | Exportar todas las secciones de una vez | P2 |
+| Duplicar áreas | Copiar zona y configuración a nueva área | P2 |
+| Reordenar áreas | Drag & drop para cambiar orden | P2 |
+| Agrupar áreas | Categorías/folders para organizar | P3 |
+| Reglas de procesamiento | Asociar prompts personalizados por área | P2 |
+| Exportación masiva | Exportar todas las áreas de una vez | P2 |
 | Historial por documento | Filtrar historial por documento específico | P2 |
 | Búsqueda en historial | Buscar texto en extracciones previas | P3 |
-| Anotaciones | Añadir notas a las secciones | P3 |
+| Anotaciones | Añadir notas a las áreas | P3 |
 
 ---
 
@@ -233,7 +235,7 @@ Las siguientes funcionalidades NO están incluidas en el MVP pero la arquitectur
 | Baja precisión OCR en ciertos documentos | Medio | Media | Preprocesamiento de imagen configurable |
 | API Key expuesta accidentalmente | Alto | Baja | Proxy backend, validación de inputs |
 | Performance con PDFs grandes | Medio | Media | Lazy loading de páginas, virtualización |
-| Complejidad de estado con secciones | Medio | Media | Zustand con stores bien definidos |
+| Complejidad de estado con áreas | Medio | Media | Zustand con stores bien definidos |
 
 ---
 
@@ -242,7 +244,7 @@ Las siguientes funcionalidades NO están incluidas en el MVP pero la arquitectur
 | Fase | Duración | Entregables |
 |------|----------|-------------|
 | Setup & Scaffolding | 1 día | Monorepo, frontend, backend |
-| Core Features | 3 días | Viewer, secciones, selección |
+| Core Features | 3 días | Viewer, áreas, selección |
 | OCR Integration | 2 días | Provider, proxy, ejecución |
 | Settings & History | 1 día | Panel settings, historial DB |
 | Integration & QA | 1 día | Testing, fixes, polish |
@@ -257,10 +259,10 @@ El MVP se considera completo cuando:
 - [ ] Se puede abrir un PDF o imagen
 - [ ] Se puede navegar entre páginas (PDF)
 - [ ] Se puede hacer zoom y desplazamiento
-- [ ] Al abrir documento, se crea "Sección 1" automáticamente
-- [ ] Se pueden crear, renombrar y eliminar secciones
-- [ ] Se puede dibujar una zona en la sección activa
-- [ ] Cambiar de sección muestra su zona correspondiente
+- [ ] Al abrir documento, se crea "Área 1" automáticamente
+- [ ] Se pueden crear, renombrar y eliminar áreas
+- [ ] Se puede dibujar una zona en el área activa
+- [ ] Cambiar de área muestra su zona correspondiente
 - [ ] Se puede ejecutar OCR sobre la zona activa
 - [ ] Se puede copiar y exportar el resultado
 - [ ] La configuración se guarda y persiste
@@ -275,7 +277,7 @@ El MVP se considera completo cuando:
 
 ### 11.1 Glossary
 
-- **Sección**: Unidad de extracción que contiene una zona, su imagen recortada y el resultado OCR
+- **Área**: Unidad de extracción que contiene una zona, su imagen recortada y el resultado OCR
 - **Zona**: Área rectangular seleccionada sobre el documento
 - **OCR**: Optical Character Recognition - reconocimiento óptico de caracteres
 - **NVIDIA Build**: Plataforma de NVIDIA para acceder a modelos de IA vía API
@@ -283,6 +285,6 @@ El MVP se considera completo cuando:
 ### 11.2 References
 
 - [NVIDIA Build Documentation](https://docs.nvidia.com/nim/)
-- [Kimi 2.6 Vision Model](https://build.nvidia.com/)
+- [Nemotron OCR v2 Model](https://build.nvidia.com/nvidia/nemotron-ocr-v2)
 - [pdfjs-dist Documentation](https://mozilla.github.io/pdf.js/)
 - [shadcn/ui Components](https://ui.shadcn.com/)

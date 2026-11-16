@@ -113,7 +113,13 @@
     "language": "Language",
     "save": "Save",
     "darkMode": "Theme",
-    "ocrModel": "OCR Model"
+    "ocrModel": "OCR Model",
+    "modelDescriptions": {
+      "nemotronOcrV2": "NVIDIA specialized OCR model. Fast and accurate text extraction.",
+      "llama32Vision90b": "Chat-based VLM. Preserves line breaks between rows. Good for lists and tables. Slower than the others: on large areas it can run out of time.",
+      "nemotronParse": "NVIDIA document parsing model. Returns text with its page layout."
+    },
+    "modelRetiredNotice": "The OCR model {{model}} is no longer available. Nemotron OCR v2 will be used."
   },
   "history": {
     "title": "Extraction history",

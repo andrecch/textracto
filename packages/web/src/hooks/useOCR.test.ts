@@ -104,6 +104,7 @@ function buildDeps(overrides: Partial<ExtractionDeps> = {}): {
     ocrExtract: mocks.ocrExtract as ExtractionDeps["ocrExtract"],
     saveExtraction: mocks.saveExtraction as ExtractionDeps["saveExtraction"],
     setAreaHistoryId: mocks.setAreaHistoryId as ExtractionDeps["setAreaHistoryId"],
+    onModelRetired: vi.fn(),
     dataUrlToJpegDataUrl: async (dataUrl) => dataUrl,
     getAreaImage: (id, kind) =>
       kind === "processed" ? `data:image/png;base64,FAKE-${id}` : null,
@@ -220,6 +221,7 @@ describe("runExtraction", () => {
     const outcome = await runExtraction(deps, "area-1");
 
     expect(outcome.reason).toBe("error");
+    expect(deps.onModelRetired).toHaveBeenCalledWith("test-model");
     expect(mocks.updateAreaStatus).toHaveBeenLastCalledWith("area-1", "error", "Model retired");
     expect(mocks.updateAreaExtractedText).not.toHaveBeenCalled();
     expect(mocks.saveExtraction).not.toHaveBeenCalled();

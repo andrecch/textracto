@@ -113,7 +113,13 @@
     "language": "Idioma",
     "save": "Guardar",
     "darkMode": "Tema",
-    "ocrModel": "Modelo OCR"
+    "ocrModel": "Modelo OCR",
+    "modelDescriptions": {
+      "nemotronOcrV2": "Modelo OCR especializado de NVIDIA. Rapido y preciso para extraccion de texto.",
+      "llama32Vision90b": "VLM por chat. Respeta saltos de linea entre renglones. Ideal para listas y tablas. Mas lento que los otros: en zonas grandes puede agotar el tiempo.",
+      "nemotronParse": "Modelo de NVIDIA para parseo de documentos. Devuelve texto con su disposicion en la pagina."
+    },
+    "modelRetiredNotice": "El modelo OCR {{model}} ya no esta disponible. Se usara Nemotron OCR v2."
   },
   "history": {
     "title": "Historial de extracciones",

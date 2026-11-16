@@ -10,13 +10,13 @@ interface CacheEntry {
 
 const cache = new Map<string, CacheEntry>();
 
-export function getCachedOcr(imageBase64: string): string | null {
-  const hash = hashImage(imageBase64);
-  const entry = cache.get(hash);
+export function getCachedOcr(model: string, imageBase64: string): string | null {
+  const key = buildKey(model, imageBase64);
+  const entry = cache.get(key);
   if (!entry) return null;
 
   if (Date.now() > entry.expiresAt) {
-    cache.delete(hash);
+    cache.delete(key);
     return null;
   }
 
@@ -24,9 +24,9 @@ export function getCachedOcr(imageBase64: string): string | null {
   return entry.text;
 }
 
-export function setCachedOcr(imageBase64: string, text: string): void {
-  const hash = hashImage(imageBase64);
-  cache.set(hash, {
+export function setCachedOcr(model: string, imageBase64: string, text: string): void {
+  const key = buildKey(model, imageBase64);
+  cache.set(key, {
     text,
     expiresAt: Date.now() + CACHE_TTL_MS,
   });
@@ -37,11 +37,12 @@ export function setCachedOcr(imageBase64: string, text: string): void {
   }
 }
 
-function hashImage(imageBase64: string): string {
-  const payload = imageBase64.length > 1024 * 1024
-    ? imageBase64.slice(0, 1024 * 1024)
-    : imageBase64;
-  return createHash("sha256").update(payload).digest("hex");
+function buildKey(model: string, imageBase64: string): string {
+  return createHash("sha256")
+    .update(model)
+    .update("\0")
+    .update(imageBase64)
+    .digest("hex");
 }
 
 export function clearOcrCache(): void {

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   callNvidiaBuildVision,
+  DEFAULT_MODEL,
   validateNvidiaNimKey,
   NETWORK_UNREACHABLE_MESSAGE,
 } from "../services/nvidiaBuild.js";
@@ -23,17 +24,18 @@ router.post("/extract", async (req, res) => {
       return;
     }
 
-    const cached = getCachedOcr(imageBase64);
+    const effectiveModel: string = model || DEFAULT_MODEL;
+    const cached = getCachedOcr(effectiveModel, imageBase64);
     if (cached) {
       if (DEBUG_OCR) console.log(`[OCR-API] Cache hit, returning immediately`);
       res.json({ text: cached, provider: "nvidia-build", cached: true });
       return;
     }
 
-    const text = await callNvidiaBuildVision(imageBase64, undefined, model);
+    const text = await callNvidiaBuildVision(imageBase64, undefined, effectiveModel);
 
     if (text) {
-      setCachedOcr(imageBase64, text);
+      setCachedOcr(effectiveModel, imageBase64, text);
     }
 
     res.json({ text, provider: "nvidia-build" });

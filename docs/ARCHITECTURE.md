@@ -46,7 +46,7 @@ Extracto follows a **monorepo architecture** with clear separation between front
              ▼
 ┌───────────────────────────────────────────────────────────────────┐
 │                    NVIDIA BUILD API                                │
-│              (Kimi 2.6 Vision Model)                               │
+│              (Nemotron OCR v2)                                     │
 └───────────────────────────────────────────────────────────────────┘
 ```
 
@@ -205,6 +205,8 @@ interface AreaZone {
 
 ### 3.2 OCR Architecture
 
+Modelo por defecto: `nvidia/nemotron-ocr-v2` (CV API). Llama 3.2 11B fue retirado (ya no aparece en `/v1/models`); si un usuario lo tenia guardado, la migracion de settings v3 cae al default y avisa con un toast. Un 410 en runtime cambia al default y avisa de la misma forma.
+
 The OCR system follows the **Strategy Pattern** for extensibility:
 
 ```
@@ -342,7 +344,7 @@ User clicks "Extract"
                             ▼
                     ┌───────────────┐     ┌───────────────────┐
                     │ Backend       │────▶│ NVIDIA Build API  │
-                    │ OCR Route     │     │ (Kimi 2.6 Vision) │
+                    │ OCR Route     │     │ (Nemotron OCR v2) │
                     └───────┬───────┘     └─────────┬─────────┘
                             │                       │
                             │◀──────────────────────┘
@@ -363,6 +365,11 @@ start automatically as slots free up. Each run owns an `AbortController` registe
 id, so cancelling one area never affects the others, and actions that invalidate
 in-flight results (zone redraw, area removal, page rotation, new document) abort
 the affected runs via `cancelExtraction()` chokepoints in `areaStore`.
+
+---|---|---|
+| nvidia/nemotron-ocr-v2 | CV (una pasada) | 60 s |
+| meta/llama-3.2-90b-vision-instruct | VLM de chat | 120 s |
+| nvidia/nemotron-parse | Parse (tokens de salida) | 120 s |
 
 ---
 
@@ -647,5 +654,5 @@ The area model is designed for extension:
 | Zone | Rectangular area selected on the document |
 | OCR | Optical Character Recognition |
 | NVIDIA Build | NVIDIA's platform for accessing AI models via API |
-| Kimi 2.6 Vision | Vision model used for OCR |
+| Nemotron OCR v2 | Default OCR model (CV API) |
 | Proxy | Backend intermediary that forwards requests to external APIs |

@@ -50,7 +50,12 @@ export function ModelSection({ ocrModel, onSelectModel }: ModelSectionProps) {
         </DropdownMenuContent>
       </DropdownMenu>
       <p className="text-xs text-muted-foreground">
-        {OCR_MODELS.find((m) => m.id === ocrModel)?.description}
+        {(() => {
+          const selected = OCR_MODELS.find((m) => m.id === ocrModel);
+          return selected
+            ? t(`settings.modelDescriptions.${selected.descriptionKey}`)
+            : null;
+        })()}
       </p>
     </div>
   );
