@@ -97,6 +97,7 @@ Los usuarios necesitan extraer texto de zonas específicas de documentos PDF e i
 | FR-045 | Indicador visual de estado: pendiente, procesando, éxito, error | P0 |
 | FR-046 | Ejecutar OCR en varias áreas a la vez, con máximo 3 solicitudes simultáneas; las demás esperan en cola y se muestran como procesando | P1 |
 | FR-047 | Elegir el modelo OCR; el modelo por defecto es Nemotron OCR v2 y los modelos retirados se quitan de la lista con aviso | P0 |
+| FR-048 | Caducidad por modelo: 60 s para Nemotron OCR v2 y 120 s para modelos de chat y Nemotron Parse | P1 |
 
 ### 3.5 Configuración
 

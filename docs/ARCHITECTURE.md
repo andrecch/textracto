@@ -366,6 +366,14 @@ id, so cancelling one area never affects the others, and actions that invalidate
 in-flight results (zone redraw, area removal, page rotation, new document) abort
 the affected runs via `cancelExtraction()` chokepoints in `areaStore`.
 
+**Timeouts por modelo:** el limite de cada extraccion se define por modelo y se aplica en front (config/ocrModels.ts, getOcrTimeoutMs) y en API (services/nvidiaBuild.ts, getOcrTimeoutMs), con el mismo valor en ambos lados. Nemotron OCR v2 (CV, una sola pasada) usa 60 s. Llama 3.2 90B Vision (VLM de chat, genera token a token) y Nemotron Parse (hasta 9000 tokens) usan 120 s. El timer arranca al obtener slot, asi que el tiempo en cola no cuenta.
+
+| Modelo | Tipo | Timeout |
+|---|---|---|
+| nvidia/nemotron-ocr-v2 | CV (una pasada) | 60 s |
+| meta/llama-3.2-90b-vision-instruct | VLM de chat | 120 s |
+| nvidia/nemotron-parse | Parse (tokens de salida) | 120 s |
+
 ---|---|---|
 | nvidia/nemotron-ocr-v2 | CV (una pasada) | 60 s |
 | meta/llama-3.2-90b-vision-instruct | VLM de chat | 120 s |

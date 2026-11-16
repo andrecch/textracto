@@ -11,7 +11,7 @@ import { DEFAULT_OCR_MODEL, OCR_MODELS } from "@/config/ocrModels";
 import type { Area } from "@/types/area";
 import type { AppSettings } from "@/types/settings";
 import type { DocumentFile } from "@/types/document";
-const OCR_TIMEOUT_MS = 60000;
+import { getOcrTimeoutMs } from "@/config/ocrModels";
 
 const DEBUG_OCR = true;
 
@@ -89,7 +89,7 @@ export interface ExtractionDeps {
   getServerDownMessage: () => string;
   getModelRetiredMessage: () => string;
   getOfflineMessage: () => string;
-  timeoutMs: number;
+  getTimeoutMs: (model: string) => number;
   debug: boolean;
 }
 
@@ -141,7 +141,7 @@ export async function runExtraction(
     getServerDownMessage,
     getModelRetiredMessage,
     getOfflineMessage,
-    timeoutMs,
+    getTimeoutMs,
     debug,
   } = deps;
 
@@ -194,7 +194,7 @@ export async function runExtraction(
       abortController.abort(
         new DOMException("OCR request timed out", "TimeoutError")
       );
-    }, timeoutMs);
+    }, getTimeoutMs(settings.ocrModel));
 
     const processedDataUrl = getImage(area.id, "processed") ?? getImage(area.id, "raw");
     if (!processedDataUrl) {
@@ -329,7 +329,7 @@ export function useOCR() {
       getServerDownMessage: () => i18n.t("ocr.serverDown"),
       getModelRetiredMessage: () => i18n.t("ocr.modelRetired"),
       getOfflineMessage: () => i18n.t("ocr.noInternet"),
-      timeoutMs: OCR_TIMEOUT_MS,
+      getTimeoutMs: getOcrTimeoutMs,
       debug: DEBUG_OCR,
     }, areaId);
   }, []);

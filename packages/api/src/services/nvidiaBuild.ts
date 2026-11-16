@@ -3,8 +3,16 @@ const CV_API_BASE = "https://ai.api.nvidia.com/v1/cv";
 export const DEFAULT_MODEL = "nvidia/nemotron-ocr-v2";
 const CV_MODELS = ["nvidia/nemotron-ocr-v2"];
 const CHAT_VLM_MODELS = ["meta/llama-3.2-90b-vision-instruct"];
-const OCR_TIMEOUT_MS = 60000;
+const CHAT_VLM_TIMEOUT_MS = 120000;
+const DEFAULT_OCR_TIMEOUT_MS = 60000;
+const LONG_RUNNING_MODELS = ["meta/llama-3.2-90b-vision-instruct", "nvidia/nemotron-parse"];
 const DEBUG_OCR = true;
+
+export function getOcrTimeoutMs(modelId: string): number {
+  return LONG_RUNNING_MODELS.includes(modelId)
+    ? CHAT_VLM_TIMEOUT_MS
+    : DEFAULT_OCR_TIMEOUT_MS;
+}
 
 import { resolveApiKey } from "./settingsStore.js";
 import {
@@ -81,7 +89,8 @@ export async function callNvidiaBuildVision(
     ? `${CV_API_BASE}/${finalModel}`
     : CHAT_API_URL;
 
-  const timeoutSignal = AbortSignal.timeout(OCR_TIMEOUT_MS);
+  const timeoutMs = getOcrTimeoutMs(finalModel);
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
   const combinedSignal = signal
     ? AbortSignal.any([signal, timeoutSignal])
     : timeoutSignal;
@@ -89,7 +98,7 @@ export async function callNvidiaBuildVision(
   if (DEBUG_OCR) {
     const sizeKB = (new Blob([imageBase64]).size / 1024).toFixed(1);
     const endpoint = isCVModel ? "CV" : isChatVLM ? "VLM" : "Chat";
-    console.log(`[OCR-API] Calling NVIDIA API (model: ${finalModel}, endpoint: ${endpoint}), image size: ${sizeKB} KB, timeout: ${OCR_TIMEOUT_MS}ms`);
+    console.log(`[OCR-API] Calling NVIDIA API (model: ${finalModel}, endpoint: ${endpoint}), image size: ${sizeKB} KB, timeout: ${timeoutMs}ms`);
   }
   const tStart = performance.now();
 

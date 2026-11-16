@@ -112,7 +112,7 @@ function buildDeps(overrides: Partial<ExtractionDeps> = {}): {
     getServerDownMessage: () => "Server down",
     getModelRetiredMessage: () => "Model retired",
     getOfflineMessage: () => "No internet",
-    timeoutMs: TEST_TIMEOUT,
+    getTimeoutMs: () => TEST_TIMEOUT,
     debug: false,
     ...overrides,
   };
@@ -277,7 +277,7 @@ describe("runExtraction", () => {
     seedArea(makeArea());
     let capturedSignal: AbortSignal | undefined;
     const { deps, mocks } = buildDeps({
-      timeoutMs: 10,
+      getTimeoutMs: () => 10,
     });
     mocks.ocrExtract.mockImplementationOnce(async (_img, _model, signal) => {
       capturedSignal = signal;

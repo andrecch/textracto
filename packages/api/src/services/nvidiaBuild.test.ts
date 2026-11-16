@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
 import { runMigrations, closeDatabase } from "../db/database.js";
-import { callNvidiaBuildVision } from "./nvidiaBuild.js";
+import { callNvidiaBuildVision, getOcrTimeoutMs } from "./nvidiaBuild.js";
 
 process.env.TEXTRACTOR_DB_PATH = ":memory:";
 runMigrations();
@@ -171,4 +171,17 @@ test("throws network_unreachable when upstream fetch fails with a network error"
   } finally {
     global.fetch = original;
   }
+});
+
+test("getOcrTimeoutMs: CV model keeps 60 s", () => {
+  assert.equal(getOcrTimeoutMs("nvidia/nemotron-ocr-v2"), 60000);
+});
+
+test("getOcrTimeoutMs: chat VLM 90b and Parse get 120 s", () => {
+  assert.equal(getOcrTimeoutMs("meta/llama-3.2-90b-vision-instruct"), 120000);
+  assert.equal(getOcrTimeoutMs("nvidia/nemotron-parse"), 120000);
+});
+
+test("getOcrTimeoutMs: unknown model uses the default 60 s", () => {
+  assert.equal(getOcrTimeoutMs("unknown/model"), 60000);
 });
